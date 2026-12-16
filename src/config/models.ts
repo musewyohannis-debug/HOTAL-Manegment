@@ -11,7 +11,7 @@ export const GEMINI_MODELS = {
   /** Primary text & multimodal reasoning model (concierge chat & translation). */
   text: 'gemini-4-hydrogen',
   /** Audio-capable model for pre-recorded speech transcription. */
-  transcribe: 'gemini-3.5-transcribe',
+  transcribe: 'gemini-3.8-flash',
   /** General low-latency text-to-speech model for spoken responses. */
   tts: 'gemini-3.8-flash-lite-tts',
 } as const;

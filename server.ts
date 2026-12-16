@@ -7,6 +7,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, type Auth as AdminAuth } from 'firebase-admin/auth';
 import { GEMINI_MODELS } from './src/config/models.ts';
+import { firebaseConfig as firebaseWebConfig } from './src/config/firebaseConfig.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -103,35 +104,11 @@ interface FirebaseAppletConfig {
   firestoreDatabaseId?: string;
 }
 
-let cachedFirebaseConfig: FirebaseAppletConfig | null = null;
 function loadFirebaseAppletConfig(): FirebaseAppletConfig {
-  if (cachedFirebaseConfig) return cachedFirebaseConfig;
-  try {
-    const clientCfgSource = fs.readFileSync(
-      path.resolve(__dirname, 'src/config/firebase.ts'),
-      'utf8'
-    );
-    const projectIdMatch = clientCfgSource.match(/projectId:\s*['"]([^'"]+)['"]/);
-    if (projectIdMatch?.[1]) {
-      cachedFirebaseConfig = {
-        projectId: projectIdMatch[1],
-        firestoreDatabaseId: '(default)',
-      };
-      return cachedFirebaseConfig;
-    }
-  } catch {
-    // Fall back to firebase-applet-config.json
-  }
-  try {
-    const raw = fs.readFileSync(
-      path.resolve(__dirname, 'firebase-applet-config.json'),
-      'utf8'
-    );
-    cachedFirebaseConfig = JSON.parse(raw) as FirebaseAppletConfig;
-  } catch {
-    cachedFirebaseConfig = {};
-  }
-  return cachedFirebaseConfig;
+  return {
+    projectId: firebaseWebConfig.projectId,
+    firestoreDatabaseId: '(default)',
+  };
 }
 
 function getFirebaseAdminAuth(): AdminAuth | null {
@@ -258,19 +235,8 @@ function getAiClients(): { ai: GoogleGenAI; audioAi: GoogleGenAI } | null {
   if (cachedClients && cachedApiKey === apiKey) {
     return cachedClients;
   }
-  const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: { 'User-Agent': 'aistudio-build' },
-    },
-  });
-  const audioAi = new GoogleGenAI({
-    apiKey,
-    apiVersion: 'v1beta',
-    httpOptions: {
-      headers: { 'User-Agent': 'aistudio-build' },
-    },
-  });
+  const ai = new GoogleGenAI({ apiKey });
+  const audioAi = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
   cachedApiKey = apiKey;
   cachedClients = { ai, audioAi };
   return cachedClients;
@@ -329,6 +295,7 @@ function buildSystemInstruction(params: {
 
 function extractGeminiError(error: unknown): { status: number; message: string } {
   const msg = error instanceof Error ? error.message : String(error);
+  console.error('Gemini request failed:', msg.slice(0, 500));
   const lower = msg.toLowerCase();
   if (lower.includes('429') || lower.includes('resource_exhausted')) {
     return { status: 429, message: 'AI quota reached. Please try again shortly.' };
@@ -486,23 +453,22 @@ export function createApp() {
     const hint = languageLabel(language);
 
     try {
-      const interaction = await clients.audioAi.interactions.create({
+      const response = await clients.ai.models.generateContent({
         model: GEMINI_MODELS.transcribe,
-        input: [
+        contents: [
           {
-            type: 'audio',
-            data: audioBase64,
-            mime_type: mimeType,
-          },
-          {
-            type: 'text',
-            text: `Transcribe the spoken audio accurately into text. Expected language hint: ${hint}. Return ONLY the exact transcribed words with no commentary or quotes. If there is only silence or background noise, return an empty string.`,
+            role: 'user',
+            parts: [
+              { inlineData: { data: audioBase64, mimeType } },
+              {
+                text: `Transcribe the spoken audio accurately into text. Expected language hint: ${hint}. Return ONLY the exact transcribed words with no commentary or quotes. If there is only silence or background noise, return an empty string.`,
+              },
+            ],
           },
         ],
-        store: false,
       });
 
-      const transcript = (interaction.output_text ?? '').trim();
+      const transcript = (response.text ?? '').trim();
       res.json({ transcript });
     } catch (error) {
       const parsed = extractGeminiError(error);
