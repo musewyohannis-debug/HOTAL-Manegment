@@ -1,0 +1,6 @@
+{
+  "name": "Hotel Digital Menu",
+  "description": "Multilingual hotel restaurant digital menu foundation with Firebase, theme & language system, and nutrition/ingredient data architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

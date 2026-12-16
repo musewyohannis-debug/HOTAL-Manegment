@@ -1,0 +1,692 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEpochOrTimestamp(val) {
+      return (val is number && val > 0) || val is timestamp;
+    }
+
+    function isValidL(obj, maxLen, allowEmptyEn) {
+      return obj is map
+        && obj.keys().hasAll(['en'])
+        && obj.keys().hasOnly(['en', 'am', 'om'])
+        && obj.en is string
+        && (allowEmptyEn
+          ? obj.en.size() <= maxLen
+          : (obj.en.size() >= 1 && obj.en.size() <= maxLen))
+        && (!('am' in obj) || (obj.am is string && obj.am.size() <= maxLen))
+        && (!('om' in obj) || (obj.om is string && obj.om.size() <= maxLen));
+    }
+
+    function isValidUrlString(val) {
+      return val is string && val.size() <= 2048;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidBrandingSettings(data) {
+      return data.keys().hasAll([
+          'hotelName',
+          'tagline',
+          'welcomeMessage',
+          'logoUrl',
+          'welcomeBackgroundUrl',
+          'regularVisitThreshold'
+        ])
+        && data.keys().hasOnly([
+          'hotelName',
+          'tagline',
+          'welcomeMessage',
+          'logoUrl',
+          'welcomeBackgroundUrl',
+          'regularVisitThreshold',
+          'showGuestAuth',
+          'defaultCurrency'
+        ])
+        && isValidL(data.hotelName, 160, false)
+        && isValidL(data.tagline, 300, true)
+        && isValidL(data.welcomeMessage, 1500, true)
+        && isValidUrlString(data.logoUrl)
+        && isValidUrlString(data.welcomeBackgroundUrl)
+        && data.regularVisitThreshold is number
+        && data.regularVisitThreshold >= 1
+        && data.regularVisitThreshold <= 100
+        && (!('showGuestAuth' in data) || data.showGuestAuth is bool)
+        && (!('defaultCurrency' in data) || (data.defaultCurrency is string && data.defaultCurrency.size() <= 12));
+    }
+
+    function isValidHotelSocialLinks(s) {
+      return s is map
+        && s.keys().hasOnly(['facebook', 'instagram', 'tiktok', 'telegram', 'whatsapp'])
+        && (!('facebook' in s) || isValidUrlString(s.facebook))
+        && (!('instagram' in s) || isValidUrlString(s.instagram))
+        && (!('tiktok' in s) || isValidUrlString(s.tiktok))
+        && (!('telegram' in s) || isValidUrlString(s.telegram))
+        && (!('whatsapp' in s) || isValidUrlString(s.whatsapp));
+    }
+
+    function isValidHotelInfoSettings(data) {
+      return data.keys().hasAll([
+          'showOnCustomerSite',
+          'address',
+          'phone',
+          'email',
+          'website',
+          'openingHours',
+          'googleMapsUrl',
+          'socialLinks',
+          'customLinks',
+          'footerText',
+          'gallery'
+        ])
+        && data.keys().hasOnly([
+          'showOnCustomerSite',
+          'address',
+          'phone',
+          'email',
+          'website',
+          'openingHours',
+          'googleMapsUrl',
+          'socialLinks',
+          'customLinks',
+          'footerText',
+          'gallery'
+        ])
+        && data.showOnCustomerSite is bool
+        && isValidL(data.address, 400, true)
+        && data.phone is string && data.phone.size() <= 80
+        && data.email is string && data.email.size() <= 254
+        && isValidUrlString(data.website)
+        && isValidL(data.openingHours, 1000, true)
+        && isValidUrlString(data.googleMapsUrl)
+        && isValidHotelSocialLinks(data.socialLinks)
+        && data.customLinks is list && data.customLinks.size() <= 20
+        && (data.customLinks.size() == 0
+          || (data.customLinks[0] is map
+            && data.customLinks[0].keys().hasOnly(['id', 'label', 'url'])
+            && isValidUrlString(data.customLinks[0].url)
+            && isValidL(data.customLinks[0].label, 120, true)))
+        && isValidL(data.footerText, 1000, true)
+        && data.gallery is list && data.gallery.size() <= 30
+        && (data.gallery.size() == 0
+          || (data.gallery[0] is map
+            && data.gallery[0].keys().hasOnly(['id', 'photoUrl', 'caption', 'order'])
+            && isValidUrlString(data.gallery[0].photoUrl)
+            && isValidL(data.gallery[0].caption, 400, true)
+            && data.gallery[0].order is number));
+    }
+
+    function isValidUiTextSettings(data) {
+      return data.keys().hasAll(['entries'])
+        && data.keys().hasOnly(['entries'])
+        && data.entries is map
+        && data.entries.size() <= 500;
+    }
+
+    function isValidMediaSettings(data) {
+      return data.keys().hasAll([
+          'choiceIngredientsImageUrl',
+          'choiceBenefitsImageUrl'
+        ])
+        && data.keys().hasOnly([
+          'choiceIngredientsImageUrl',
+          'choiceBenefitsImageUrl'
+        ])
+        && isValidUrlString(data.choiceIngredientsImageUrl)
+        && isValidUrlString(data.choiceBenefitsImageUrl);
+    }
+
+    function isValidAiSettings(data) {
+      return data.keys().hasAll([
+          'enabled',
+          'assistantName',
+          'greeting',
+          'extraInstructions'
+        ])
+        && data.keys().hasOnly([
+          'enabled',
+          'assistantName',
+          'greeting',
+          'extraInstructions',
+          'allowVoiceInput',
+          'allowSpokenReplies',
+          'defaultLanguage',
+          'maxMessageLength'
+        ])
+        && data.enabled is bool
+        && isValidL(data.assistantName, 100, false)
+        && isValidL(data.greeting, 1000, true)
+        && data.extraInstructions is string
+        && data.extraInstructions.size() <= 4000
+        && (!('allowVoiceInput' in data) || data.allowVoiceInput is bool)
+        && (!('allowSpokenReplies' in data) || data.allowSpokenReplies is bool)
+        && (!('defaultLanguage' in data) || data.defaultLanguage in ['en', 'am', 'om'])
+        && (!('maxMessageLength' in data) || (data.maxMessageLength is number && data.maxMessageLength >= 50 && data.maxMessageLength <= 2000));
+    }
+
+    function isValidDishSuggestionsSettings(data) {
+      return data.keys().hasAll(['healthAspects', 'avoidConditions'])
+        && data.keys().hasOnly(['healthAspects', 'avoidConditions'])
+        && data.healthAspects is list && data.healthAspects.size() <= 40
+        && (data.healthAspects.size() == 0 || isValidL(data.healthAspects[0], 200, false))
+        && data.avoidConditions is list && data.avoidConditions.size() <= 40
+        && (data.avoidConditions.size() == 0 || isValidL(data.avoidConditions[0], 200, false));
+    }
+
+    function isValidSettingsDoc(settingId, data) {
+      return (settingId == 'branding' && isValidBrandingSettings(data))
+        || (settingId == 'hotelInfo' && isValidHotelInfoSettings(data))
+        || (settingId == 'uiText' && isValidUiTextSettings(data))
+        || (settingId == 'media' && isValidMediaSettings(data))
+        || (settingId == 'ai' && isValidAiSettings(data))
+        || (settingId == 'dishSuggestions' && isValidDishSuggestionsSettings(data));
+    }
+
+    function isValidNutrition(n) {
+      return n is map
+        && n.keys().hasAll([
+          'calories',
+          'protein',
+          'carbs',
+          'fat',
+          'fiber',
+          'servingSize'
+        ])
+        && n.keys().hasOnly([
+          'calories',
+          'protein',
+          'carbs',
+          'fat',
+          'fiber',
+          'servingSize'
+        ])
+        && n.calories is number && n.calories >= 0 && n.calories <= 10000
+        && n.protein is number && n.protein >= 0 && n.protein <= 1000
+        && n.carbs is number && n.carbs >= 0 && n.carbs <= 1000
+        && n.fat is number && n.fat >= 0 && n.fat <= 1000
+        && n.fiber is number && n.fiber >= 0 && n.fiber <= 1000
+        && isValidL(n.servingSize, 120, true);
+    }
+
+    function isValidDish(data) {
+      return data.keys().hasAll([
+          'name',
+          'description',
+          'photoUrl',
+          'available',
+          'order',
+          'createdAt',
+          'updatedAt',
+          'nutrition',
+          'benefitsSummary',
+          'benefitsPhotoUrl'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'description',
+          'photoUrl',
+          'available',
+          'order',
+          'createdAt',
+          'updatedAt',
+          'nutrition',
+          'benefitsSummary',
+          'benefitsPhotoUrl',
+          'categoryId',
+          'price',
+          'currency',
+          'showPrice',
+          'badges',
+          'isTodaysSpecial',
+          'extraPhotos',
+          'allergenTags'
+        ])
+        && isValidL(data.name, 200, false)
+        && isValidL(data.description, 1500, true)
+        && isValidUrlString(data.photoUrl)
+        && data.available is bool
+        && data.order is number && data.order >= 0 && data.order <= 10000
+        && isValidEpochOrTimestamp(data.createdAt)
+        && isValidEpochOrTimestamp(data.updatedAt)
+        && isValidNutrition(data.nutrition)
+        && isValidL(data.benefitsSummary, 2500, true)
+        && isValidUrlString(data.benefitsPhotoUrl)
+        && (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128))
+        && (!('price' in data) || (data.price is number && data.price >= 0 && data.price <= 1000000))
+        && (!('currency' in data) || (data.currency is string && data.currency.size() <= 12))
+        && (!('showPrice' in data) || data.showPrice is bool)
+        && (!('badges' in data)
+          || (data.badges is list
+            && data.badges.size() <= 5
+            && data.badges.hasOnly(['new', 'chefsPick', 'fasting', 'spicy', 'vegetarian'])))
+        && (!('isTodaysSpecial' in data) || data.isTodaysSpecial is bool)
+        && (!('extraPhotos' in data)
+          || (data.extraPhotos is list
+            && data.extraPhotos.size() <= 20
+            && (data.extraPhotos.size() == 0
+              || (data.extraPhotos[0] is map
+                && data.extraPhotos[0].keys().hasOnly(['url', 'caption'])
+                && isValidUrlString(data.extraPhotos[0].url)
+                && isValidL(data.extraPhotos[0].caption, 1000, true)))))
+        && (!('allergenTags' in data)
+          || (data.allergenTags is list
+            && data.allergenTags.size() <= 30
+            && (data.allergenTags.size() == 0 || isValidL(data.allergenTags[0], 120, false))));
+    }
+
+    function isValidIngredient(data) {
+      return data.keys().hasAll(['name', 'description', 'photoUrl', 'order'])
+        && data.keys().hasOnly(['name', 'description', 'photoUrl', 'order'])
+        && isValidL(data.name, 200, false)
+        && isValidL(data.description, 1200, true)
+        && isValidUrlString(data.photoUrl)
+        && data.order is number && data.order >= 0 && data.order <= 1000;
+    }
+
+    function isValidHealthAspect(data) {
+      return data.keys().hasAll([
+          'aspect',
+          'level',
+          'explanation',
+          'photoUrl',
+          'order'
+        ])
+        && data.keys().hasOnly([
+          'aspect',
+          'level',
+          'explanation',
+          'photoUrl',
+          'order'
+        ])
+        && isValidL(data.aspect, 200, false)
+        && data.level is number && data.level >= 1 && data.level <= 5
+        && isValidL(data.explanation, 1500, true)
+        && isValidUrlString(data.photoUrl)
+        && data.order is number && data.order >= 0 && data.order <= 1000;
+    }
+
+    function isValidAvoidWith(data) {
+      return data.keys().hasAll(['condition', 'reason', 'photoUrl', 'order'])
+        && data.keys().hasOnly(['condition', 'reason', 'photoUrl', 'order'])
+        && isValidL(data.condition, 200, false)
+        && isValidL(data.reason, 1500, true)
+        && isValidUrlString(data.photoUrl)
+        && data.order is number && data.order >= 0 && data.order <= 1000;
+    }
+
+    function isValidUserCreate(data) {
+      return data.keys().hasAll([
+          'displayName',
+          'lastVisitAt',
+          'visitCount',
+          'isRegular'
+        ])
+        && data.keys().hasOnly([
+          'displayName',
+          'email',
+          'createdAt',
+          'lastVisitAt',
+          'visitCount',
+          'isRegular'
+        ])
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('createdAt' in data) || (data.createdAt is number && data.createdAt > 0))
+        && data.lastVisitAt is number && data.lastVisitAt > 0
+        && data.visitCount is number && data.visitCount == 1
+        && data.isRegular is bool;
+    }
+
+    function isValidUserUpdate(data, prev) {
+      return data.keys().hasAll([
+          'displayName',
+          'lastVisitAt',
+          'visitCount',
+          'isRegular'
+        ])
+        && data.keys().hasOnly([
+          'displayName',
+          'email',
+          'createdAt',
+          'lastVisitAt',
+          'visitCount',
+          'isRegular'
+        ])
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && (!('createdAt' in data) || isValidEpochOrTimestamp(data.createdAt))
+        && data.lastVisitAt is number && data.lastVisitAt > 0
+        && data.visitCount is number
+        && prev.visitCount is number
+        && data.visitCount == prev.visitCount + 1
+        && data.isRegular is bool
+        && (!('email' in prev) || data.email == prev.email)
+        && (!('createdAt' in prev) || data.createdAt == prev.createdAt);
+    }
+
+    function isValidCurrentStoredImage(data) {
+      return data.keys().hasAll([
+          'data',
+          'mimeType',
+          'size',
+          'width',
+          'height',
+          'path',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'data',
+          'mimeType',
+          'size',
+          'width',
+          'height',
+          'path',
+          'createdAt'
+        ])
+        && data.data is string
+        && data.data.size() >= 8
+        && data.data.size() <= 900000
+        && data.size is number
+        && data.size > 0
+        && data.size <= 900000
+        && data.width is number
+        && data.width > 0
+        && data.width <= 10000
+        && data.height is number
+        && data.height > 0
+        && data.height <= 10000
+        && data.mimeType is string
+        && data.mimeType.size() >= 1
+        && data.mimeType.size() <= 64
+        && data.mimeType.matches('^image/.*')
+        && data.path is string
+        && data.path.size() >= 1
+        && data.path.size() <= 512
+        && data.createdAt is number
+        && data.createdAt > 0;
+    }
+
+    function isValidLegacyStoredImage(data) {
+      return data.keys().hasAll([
+          'dataUrl',
+          'mimeType',
+          'path',
+          'sizeBytes',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'dataUrl',
+          'mimeType',
+          'path',
+          'sizeBytes',
+          'createdAt'
+        ])
+        && data.dataUrl is string
+        && data.dataUrl.size() >= 10
+        && data.dataUrl.size() <= 900000
+        && data.dataUrl.matches('^data:image/.*')
+        && data.mimeType is string
+        && data.mimeType.size() >= 1
+        && data.mimeType.size() <= 64
+        && data.mimeType.matches('^image/.*')
+        && data.path is string
+        && data.path.size() >= 1
+        && data.path.size() <= 512
+        && data.sizeBytes is number
+        && data.sizeBytes > 0
+        && data.sizeBytes <= 900000
+        && data.createdAt is number
+        && data.createdAt > 0;
+    }
+
+    function isValidStoredImage(data) {
+      return isValidCurrentStoredImage(data) || isValidLegacyStoredImage(data);
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email'])
+        && data.keys().hasOnly(['email', 'displayName', 'addedAt', 'addedBy'])
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('addedAt' in data) || (data.addedAt is number && data.addedAt > 0))
+        && (!('addedBy' in data) || (data.addedBy is string && data.addedBy.size() <= 128));
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'order'])
+        && data.keys().hasOnly([
+          'name',
+          'description',
+          'iconOrEmoji',
+          'imageUrl',
+          'order',
+          'visible',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidL(data.name, 160, false)
+        && (!('description' in data) || isValidL(data.description, 600, true))
+        && (!('iconOrEmoji' in data) || (data.iconOrEmoji is string && data.iconOrEmoji.size() <= 32))
+        && (!('imageUrl' in data) || isValidUrlString(data.imageUrl))
+        && data.order is number
+        && data.order >= 0
+        && data.order <= 10000
+        && (!('visible' in data) || data.visible is bool)
+        && (!('createdAt' in data) || isValidEpochOrTimestamp(data.createdAt))
+        && (!('updatedAt' in data) || isValidEpochOrTimestamp(data.updatedAt));
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'actorUid',
+          'actorEmail',
+          'action',
+          'entityType',
+          'entityId',
+          'summary',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid',
+          'actorEmail',
+          'action',
+          'entityType',
+          'entityId',
+          'summary',
+          'createdAt'
+        ])
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && data.actorEmail is string && data.actorEmail.size() <= 254
+        && data.action in ['create', 'update', 'delete', 'reorder', 'toggle', 'import', 'auth']
+        && data.entityType in ['dish', 'category', 'branding', 'hotelInfo', 'uiText', 'media', 'ai', 'admin', 'data']
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.createdAt is number && data.createdAt > 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Startup connectivity check (`src/config/firebase.ts`)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Bootstrap lock sentinel: public read, NO client writes
+    match /settings/adminSetup {
+      allow read: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Public configuration (branding, hotelInfo, uiText, media, ai, dishSuggestions); admin-only writes
+    match /settings/{settingId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && settingId != 'adminSetup'
+        && isValidId(settingId)
+        && isValidSettingsDoc(settingId, incoming());
+      allow delete: if isAdmin()
+        && settingId != 'adminSetup'
+        && isValidId(settingId);
+    }
+
+    // Public menu catalog & subcollections; admin-only writes
+    match /dishes/{dishId} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && isValidId(dishId)
+        && isValidDish(incoming());
+      allow update: if isAdmin()
+        && isValidId(dishId)
+        && isValidDish(incoming())
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(dishId);
+
+      match /ingredients/{ingredientId} {
+        allow read: if true;
+        allow create, update: if isAdmin()
+          && isValidId(dishId)
+          && isValidId(ingredientId)
+          && existsAfter(/databases/$(database)/documents/dishes/$(dishId))
+          && isValidIngredient(incoming());
+        allow delete: if isAdmin() && isValidId(dishId) && isValidId(ingredientId);
+      }
+
+      match /healthAspects/{aspectId} {
+        allow read: if true;
+        allow create, update: if isAdmin()
+          && isValidId(dishId)
+          && isValidId(aspectId)
+          && existsAfter(/databases/$(database)/documents/dishes/$(dishId))
+          && isValidHealthAspect(incoming());
+        allow delete: if isAdmin() && isValidId(dishId) && isValidId(aspectId);
+      }
+
+      match /avoidWith/{conditionId} {
+        allow read: if true;
+        allow create, update: if isAdmin()
+          && isValidId(dishId)
+          && isValidId(conditionId)
+          && existsAfter(/databases/$(database)/documents/dishes/$(dishId))
+          && isValidAvoidWith(incoming());
+        allow delete: if isAdmin() && isValidId(dishId) && isValidId(conditionId);
+      }
+    }
+
+    // Menu categories: public read; admin-only writes
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming());
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Guest visit profiles:
+    // - Owner can read, create, and update ONLY their own document
+    // - Allowed fields: displayName, email, createdAt, lastVisitAt, visitCount, isRegular
+    // - visitCount may only increase by 1 per update
+    // - Admins can read all users; nobody can delete
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserCreate(incoming());
+      allow update: if isValidId(uid)
+        && isOwner(uid)
+        && isValidUserUpdate(incoming(), existing())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'createdAt',
+          'lastVisitAt',
+          'visitCount',
+          'isRegular'
+        ]);
+      allow delete: if false;
+    }
+
+    // Admin registry:
+    // - Signed-in user can read their own document; admins can read all
+    // - Admin can create and delete OTHER admins' documents (never their own)
+    // - No updates
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && uid != request.auth.uid
+        && isValidAdminRecord(incoming());
+      allow update: if false;
+      allow delete: if isAdmin()
+        && isValidId(uid)
+        && uid != request.auth.uid;
+    }
+
+    // Immutable audit trail of admin actions
+    match /activityLog/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // WebP image documents: public read; admin-only writes under ~900 KB
+    match /images/{imageId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && isValidId(imageId)
+        && isValidStoredImage(incoming());
+      allow delete: if isAdmin() && isValidId(imageId);
+    }
+  }
+}

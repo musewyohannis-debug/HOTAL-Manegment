@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "BrandingSettings": {
+      "title": "BrandingSettings",
+      "description": "Hotel branding, welcome text, logo, and visit threshold.",
+      "type": "object",
+      "properties": {
+        "hotelName": { "type": "object", "description": "Localized hotel name {en, am?, om?}" },
+        "tagline": { "type": "object", "description": "Localized tagline {en, am?, om?}" },
+        "welcomeMessage": { "type": "object", "description": "Localized welcome message {en, am?, om?}" },
+        "logoUrl": { "type": "string", "maxLength": 2048 },
+        "welcomeBackgroundUrl": { "type": "string", "maxLength": 2048 },
+        "regularVisitThreshold": { "type": "number" },
+        "showGuestAuth": { "type": "boolean" },
+        "defaultCurrency": { "type": "string", "maxLength": 12 }
+      },
+      "required": ["hotelName", "tagline", "welcomeMessage", "regularVisitThreshold"]
+    },
+    "HotelInfoSettings": {
+      "title": "HotelInfoSettings",
+      "description": "Hotel contact, location, hours, social links, custom links, footer, and optional photo gallery.",
+      "type": "object",
+      "properties": {
+        "showOnCustomerSite": { "type": "boolean" },
+        "address": { "type": "object" },
+        "phone": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "maxLength": 254 },
+        "website": { "type": "string", "maxLength": 2048 },
+        "openingHours": { "type": "object" },
+        "googleMapsUrl": { "type": "string", "maxLength": 2048 },
+        "socialLinks": { "type": "object" },
+        "customLinks": { "type": "array" },
+        "footerText": { "type": "object" },
+        "gallery": { "type": "array" }
+      },
+      "required": ["showOnCustomerSite", "address", "openingHours", "footerText", "socialLinks", "customLinks", "gallery"]
+    },
+    "UiTextSettings": {
+      "title": "UiTextSettings",
+      "description": "Dictionary of UI text key overrides mapped to localized strings.",
+      "type": "object",
+      "properties": {
+        "entries": { "type": "object", "description": "Map of uiText key -> {en, am?, om?}" }
+      }
+    },
+    "MediaSettings": {
+      "title": "MediaSettings",
+      "description": "Configurable decorative media URLs.",
+      "type": "object",
+      "properties": {
+        "choiceIngredientsImageUrl": { "type": "string", "maxLength": 2048 },
+        "choiceBenefitsImageUrl": { "type": "string", "maxLength": 2048 }
+      }
+    },
+    "AiSettings": {
+      "title": "AiSettings",
+      "description": "AI concierge settings and hotel-specific instructions.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "assistantName": { "type": "object" },
+        "greeting": { "type": "object" },
+        "extraInstructions": { "type": "string", "maxLength": 4000 },
+        "allowVoiceInput": { "type": "boolean" },
+        "allowSpokenReplies": { "type": "boolean" },
+        "defaultLanguage": { "type": "string", "enum": ["en", "am", "om"] },
+        "maxMessageLength": { "type": "number" }
+      },
+      "required": ["enabled", "assistantName", "greeting"]
+    },
+    "DishSuggestionsSettings": {
+      "title": "DishSuggestionsSettings",
+      "description": "Editable localized suggestion presets for dish health aspects and avoid-with conditions.",
+      "type": "object",
+      "properties": {
+        "healthAspects": { "type": "array" },
+        "avoidConditions": { "type": "array" }
+      },
+      "required": ["healthAspects", "avoidConditions"]
+    },
+    "Dish": {
+      "title": "Dish",
+      "description": "Hotel menu dish with nutrition and benefits summary.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "object" },
+        "description": { "type": "object" },
+        "photoUrl": { "type": "string", "maxLength": 2048 },
+        "available": { "type": "boolean" },
+        "order": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" },
+        "nutrition": { "type": "object" },
+        "benefitsSummary": { "type": "object" },
+        "benefitsPhotoUrl": { "type": "string", "maxLength": 2048 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 12 },
+        "showPrice": { "type": "boolean" },
+        "badges": { "type": "array" },
+        "isTodaysSpecial": { "type": "boolean" },
+        "extraPhotos": { "type": "array" },
+        "allergenTags": { "type": "array" }
+      },
+      "required": ["name", "description", "available", "order", "nutrition"]
+    },
+    "DishIngredient": {
+      "title": "DishIngredient",
+      "description": "Individual ingredient belonging to a dish.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "object" },
+        "description": { "type": "object" },
+        "photoUrl": { "type": "string", "maxLength": 2048 },
+        "order": { "type": "number" }
+      },
+      "required": ["name", "description", "order"]
+    },
+    "DishHealthAspect": {
+      "title": "DishHealthAspect",
+      "description": "Health benefit contribution (1-5) for a dish.",
+      "type": "object",
+      "properties": {
+        "aspect": { "type": "object" },
+        "level": { "type": "number" },
+        "explanation": { "type": "object" },
+        "photoUrl": { "type": "string", "maxLength": 2048 },
+        "order": { "type": "number" }
+      },
+      "required": ["aspect", "level", "explanation", "order"]
+    },
+    "DishAvoidWith": {
+      "title": "DishAvoidWith",
+      "description": "Health condition dietary caution for a dish.",
+      "type": "object",
+      "properties": {
+        "condition": { "type": "object" },
+        "reason": { "type": "object" },
+        "photoUrl": { "type": "string", "maxLength": 2048 },
+        "order": { "type": "number" }
+      },
+      "required": ["condition", "reason", "order"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated guest visit profile.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "createdAt": { "type": "number" },
+        "lastVisitAt": { "type": "number" },
+        "visitCount": { "type": "number" },
+        "isRegular": { "type": "boolean" }
+      },
+      "required": ["displayName", "email", "visitCount", "isRegular"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized hotel administrator record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "addedAt": { "type": "number" },
+        "addedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["email"]
+    },
+    "AdminSetup": {
+      "title": "AdminSetup",
+      "description": "One-time lock sentinel written atomically when the first admin claims access.",
+      "type": "object",
+      "properties": {
+        "initialized": { "type": "boolean" },
+        "initializedAt": { "type": "number" }
+      },
+      "required": ["initialized", "initializedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Localized menu category used to organize dishes.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "object" },
+        "description": { "type": "object" },
+        "iconOrEmoji": { "type": "string", "maxLength": 32 },
+        "imageUrl": { "type": "string", "maxLength": 2048 },
+        "order": { "type": "number" },
+        "visible": { "type": "boolean" },
+        "createdAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["name", "order", "visible"]
+    },
+    "ActivityLogEntry": {
+      "title": "ActivityLogEntry",
+      "description": "Immutable audit log entry for administrative actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 254 },
+        "action": { "type": "string", "maxLength": 32 },
+        "entityType": { "type": "string", "maxLength": 32 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["actorUid", "actorEmail", "action", "entityType", "entityId", "summary", "createdAt"]
+    },
+    "StoredImage": {
+      "title": "StoredImage",
+      "description": "Fallback compressed WebP image storage document when Firebase Storage is unavailable.",
+      "type": "object",
+      "properties": {
+        "dataUrl": { "type": "string", "maxLength": 900000 },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "path": { "type": "string", "maxLength": 512 },
+        "sizeBytes": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["dataUrl", "mimeType", "path", "sizeBytes", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/branding": {
+      "schema": { "$ref": "#/entities/BrandingSettings" },
+      "description": "Hotel branding configuration."
+    },
+    "/settings/hotelInfo": {
+      "schema": { "$ref": "#/entities/HotelInfoSettings" },
+      "description": "Hotel contact details, hours, social links, footer, and photo gallery."
+    },
+    "/settings/uiText": {
+      "schema": { "$ref": "#/entities/UiTextSettings" },
+      "description": "Editable localized UI copy overrides."
+    },
+    "/settings/media": {
+      "schema": { "$ref": "#/entities/MediaSettings" },
+      "description": "Decorative media slots."
+    },
+    "/settings/ai": {
+      "schema": { "$ref": "#/entities/AiSettings" },
+      "description": "AI concierge configuration."
+    },
+    "/settings/dishSuggestions": {
+      "schema": { "$ref": "#/entities/DishSuggestionsSettings" },
+      "description": "Editable health aspect and avoid-with condition suggestion lists."
+    },
+    "/settings/adminSetup": {
+      "schema": { "$ref": "#/entities/AdminSetup" },
+      "description": "One-time first-admin bootstrap lock sentinel."
+    },
+    "/dishes/{dishId}": {
+      "schema": { "$ref": "#/entities/Dish" },
+      "description": "Menu dishes."
+    },
+    "/dishes/{dishId}/ingredients/{ingredientId}": {
+      "schema": { "$ref": "#/entities/DishIngredient" },
+      "description": "Ingredients for a dish."
+    },
+    "/dishes/{dishId}/healthAspects/{aspectId}": {
+      "schema": { "$ref": "#/entities/DishHealthAspect" },
+      "description": "Health benefit aspects for a dish."
+    },
+    "/dishes/{dishId}/avoidWith/{conditionId}": {
+      "schema": { "$ref": "#/entities/DishAvoidWith" },
+      "description": "Health conditions to avoid for a dish."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Menu categories."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Guest user profile and visit counter."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin authorization list."
+    },
+    "/activityLog/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLogEntry" },
+      "description": "Immutable audit trail of admin actions."
+    },
+    "/images/{imageId}": {
+      "schema": { "$ref": "#/entities/StoredImage" },
+      "description": "Fallback compressed WebP image collection."
+    }
+  }
+}
