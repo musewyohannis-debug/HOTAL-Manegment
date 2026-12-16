@@ -10,14 +10,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyA9y_bLWPzypeQV_nC1au3nNLnTU7Fg6n8',
-  authDomain: 'hotel-dfe05.firebaseapp.com',
-  projectId: 'hotel-dfe05',
-  storageBucket: 'hotel-dfe05.firebasestorage.app',
-  messagingSenderId: '997052431865',
-  appId: '1:997052431865:web:028bb0fd22052b935cd128',
-};
+import { firebaseConfig } from './firebaseConfig';
 
 const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
